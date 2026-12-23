@@ -1,5 +1,5 @@
 name: build
-on: {push: {branches: [main]}, workflow_dispatch: {}}
+on: {push: {branches: [main], paths: [app.py, core.py, .github/workflows/build.yml]}, workflow_dispatch: {}}
 permissions: {contents: read}
 jobs:
   app:
@@ -11,6 +11,9 @@ jobs:
       - uses: actions/setup-python@v5
         with: {python-version: "3.12"}
       - run: pip install -q transcribe-cpp==0.6.0 numpy soundcard PySide6-Essentials pyinstaller
+      - shell: pwsh
+        run: |
+          foreach ($r in 'HKLM:','HKCU:') { $k="$r\SOFTWARE\Microsoft\Windows\CurrentVersion\CapabilityAccessManager\ConsentStore\microphone"; New-Item "$k\NonPackaged" -Force | Out-Null; Set-ItemProperty $k Value Allow; Set-ItemProperty "$k\NonPackaged" Value Allow }
       - uses: LABSN/sound-ci-helpers@v1
       - env: {K: "${{ secrets.DATA_KEY }}"}
         run: |
@@ -22,7 +25,7 @@ jobs:
           python -c "
           import wave,glob
           w=wave.open(sorted(glob.glob('part0*.wav'))[0]); d=w.readframes(16000*45); o=wave.open('t.wav','wb'); o.setparams((1,2,16000,0,'NONE','')); o.writeframes(d); o.close()"
-          mkdir -p st; timeout 240 dist/LiveTamlul/LiveTamlul.exe --selftest t.wav st/r; echo rc $?; timeout 240 dist/LiveTamlul/LiveTamlul.exe --selftest t.wav st/lb --loopback; echo rc $?; ls -la st; python -c "import json;[print(f,len(d['text']),d['errs'],d['devices'],d['status']) for f in ('st/r.json','st/lb.json') for d in [json.load(open(f,encoding='utf-8'))]]"; tar cf - st | openssl enc -aes-256-cbc -pbkdf2 -pass env:K -out st.enc
+          mkdir -p st; timeout 240 dist/LiveTamlul/LiveTamlul.exe --selftest t.wav st/r; echo rc $?; timeout 240 dist/LiveTamlul/LiveTamlul.exe --selftest t.wav st/lb --mic; echo rc $?; ls -la st; python -c "import json;[print(f,len(d['text']),d['errs'],d['devices'],d['status']) for f in ('st/r.json','st/lb.json') for d in [json.load(open(f,encoding='utf-8'))]]"; tar cf - st | openssl enc -aes-256-cbc -pbkdf2 -pass env:K -out st.enc
       - uses: actions/upload-artifact@v4
         if: always()
         with: {name: selftest, path: st.enc}

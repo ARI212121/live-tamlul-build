@@ -186,10 +186,10 @@ def main():
             w.audio.on.clear(); w.sig.ended.emit()
         def go(L):
             if isinstance(L, Exception): return fin()
-            if "--loopback" in sys.argv: return wait_dev(0)
+            if "--mic" in sys.argv: return wait_dev(0)
             w.begin(); w.audio.on.set(); threading.Thread(target=feeder, daemon=True).start(); QtCore.QTimer.singleShot(15000, lambda: w.grab().save(out + "_live.png"))
-        def wait_dev(n):   # הקלטה אמיתית של צליל המחשב, דרך הכפתורים
-            k = next((k for k in range(w.src.count()) if w.src.itemText(k).startswith("צליל")), None)
+        def wait_dev(n):   # הקלטה אמיתית מהמיקרופון, דרך הכפתורים
+            k = next((k for k in range(w.src.count()) if w.src.itemText(k).startswith("מיקרופון –")), None)
             if k is None: return QtCore.QTimer.singleShot(1000, lambda: wait_dev(n + 1)) if n < 15 else fin()
             w.src.setCurrentIndex(k); w.go.click(); threading.Thread(target=player, daemon=True).start(); QtCore.QTimer.singleShot(20000, lambda: w.grab().save(out + "_live.png"))
         def player():
