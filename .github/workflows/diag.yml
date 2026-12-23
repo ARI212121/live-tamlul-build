@@ -9,6 +9,9 @@ jobs:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
         with: {python-version: "3.12"}
-      - run: pip install -q numpy soundcard
+      - run: pip install -q numpy soundcard PyAudioWPatch
       - uses: LABSN/sound-ci-helpers@v1
+      - shell: pwsh
+        run: |
+          foreach ($r in 'HKLM:','HKCU:') { $k="$r\SOFTWARE\Microsoft\Windows\CurrentVersion\CapabilityAccessManager\ConsentStore\microphone"; New-Item "$k\NonPackaged" -Force | Out-Null; Set-ItemProperty $k Value Allow; Set-ItemProperty "$k\NonPackaged" Value Allow }
       - run: python test/diag.py
