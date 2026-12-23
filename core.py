@@ -25,6 +25,30 @@ def words_of(tokens):
     return out
 
 
+def dist(a, b):
+    """מרחק עריכה בין שתי מחרוזות"""
+    p = list(range(len(b) + 1))
+    for i, x in enumerate(a, 1):
+        q = [i]
+        for j, y in enumerate(b, 1): q.append(min(q[-1] + 1, p[j] + 1, p[j - 1] + (x != y)))
+        p = q
+    return p[-1]
+
+
+def split_at(W, old, done):
+    """כמה ממילות החלון כבר נכתבו. זמני המילים זזים מעט בין פענוחים, ולכן מתאימים לפי התוכן ולא רק לפי הזמן"""
+    k0 = sum((a + b) / 2 <= done for _, a, b in W)
+    if not old or not W: return k0
+    clean = lambda L: " ".join(w.strip(".,?!") for w, _, _ in L)
+    best = (1e9, k0)
+    for k in range(len(W) + 1):
+        n = min(4, k, len(old)); t = W[k - 1][2] if k else W[0][1]; off = abs(t - old[-1][2])
+        if off > 1.0 and k != k0: continue
+        c = (dist(clean(W[k - n:k]), clean(old[-n:])) / max(1, len(clean(old[-n:]))) if n else 1) + .3 * off
+        best = min(best, (c, k))
+    return best[1] if best[0] < .75 else k0
+
+
 class Live:
     """feed(שמע) מכל תהליכון; on_text(סופי_חדש, זמני) נקרא מתהליכון הפענוח"""
 
@@ -75,7 +99,7 @@ class Live:
             return
         t = time.perf_counter(); pad = np.zeros(int(.3 * SR), np.float32)
         r = self.sess.run(np.concatenate([x, pad]), timestamps="token")
-        W = [(w, a + t0, b + t0) for w, a, b in words_of(r.tokens)]; W = [w for w in W if (w[1] + w[2]) / 2 > self.done]
+        W = [(w, a + t0, b + t0) for w, a, b in words_of(r.tokens)]; W = W[split_at(W, self.log[-4:], self.done):]
         self.stats.append((len(x) / SR, time.perf_counter() - t))
         if not W:
             self.done = max(self.done, now - TAIL); self.on_text("", ""); return

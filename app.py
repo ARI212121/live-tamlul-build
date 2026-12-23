@@ -74,14 +74,14 @@ class Win(W.QWidget):
         s.ended.connect(self.rec_ended); s.text.connect(self.add); s.loaded.connect(self.loaded); s.finished.connect(self.done)
         self.src = W.QComboBox(); self.src.setMinimumWidth(300); self.src.addItem("מחפש מיקרופונים…")
         self.ref = W.QPushButton("רענון"); self.ref.setToolTip("חיפוש מחדש של מיקרופונים"); self.ref.clicked.connect(lambda: self.audio.q.put(("list", None)))
-        self.go = W.QPushButton("התחל"); self.go.setObjectName("go"); self.go.setEnabled(False); self.go.clicked.connect(self.toggle)
+        self.go = W.QPushButton("התחל"); self.go.setObjectName("go"); self.go.setMinimumWidth(110); self.go.setEnabled(False); self.go.clicked.connect(self.toggle)
         self.lv = W.QProgressBar(); self.lv.setRange(0, 100); self.lv.setTextVisible(False); self.lv.setFixedWidth(90); self.lv.setToolTip("עוצמת הקול")
         top = W.QHBoxLayout(); top.addWidget(self.go); top.addWidget(self.src, 1); top.addWidget(self.ref); top.addWidget(self.lv)
         self.ed = W.QTextEdit(); self.ed.setAcceptRichText(False); self.ed.setReadOnly(True); self.ed.setUndoRedoEnabled(False)
         o = self.ed.document().defaultTextOption(); o.setTextDirection(QtCore.Qt.RightToLeft); self.ed.document().setDefaultTextOption(o); self.ed.setPlaceholderText("בחר מיקרופון או צליל המחשב, ולחץ התחל. הטקסט יופיע כאן תוך כדי הדיבור.")
         self.size = int(QtCore.QSettings("ktav", "live").value("size", 20)); self.set_size(0)
         bot = W.QHBoxLayout(); self.st = W.QLabel("טוען את המודל…"); bot.addWidget(self.st, 1)
-        self.top = W.QCheckBox("תמיד מעל שאר החלונות"); self.top.toggled.connect(self.on_top); bot.addWidget(self.top)
+        self.top = W.QCheckBox("תמיד למעלה"); self.top.toggled.connect(self.on_top); bot.addWidget(self.top)
         for t, f in (("א+", lambda: self.set_size(2)), ("א-", lambda: self.set_size(-2)), ("העתק", self.copy), ("שמור", self.save), ("נקה", self.clear)):
             b = W.QPushButton(t); b.clicked.connect(f); bot.addWidget(b)
             if t == "נקה": self.clr = b
@@ -134,7 +134,7 @@ class Win(W.QWidget):
 
     def done(self):
         self.running = False; self.ed.setReadOnly(False); self.look(); self.set_level(0); self.go.setEnabled(True); self.autosave()
-        self.say("נעצר. הטקסט נשמר גם בתיקיית המסמכים, תחת «" + NAME + "»" if self.file else "נעצר")
+        self.say("נעצר. נשמר במסמכים, בתיקייה «" + NAME + "»" if self.file else "נעצר")
 
     def look(self):
         self.go.setText("עצור" if self.running else "התחל"); self.go.setProperty("on", "1" if self.running else "0"); self.go.style().unpolish(self.go); self.go.style().polish(self.go)
