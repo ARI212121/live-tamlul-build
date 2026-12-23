@@ -1,0 +1,14 @@
+name: diag
+on: {push: {paths: [test/diag.py]}, workflow_dispatch: {}}
+permissions: {contents: read}
+jobs:
+  diag:
+    runs-on: windows-latest
+    env: {PYTHONUTF8: "1"}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: {python-version: "3.12"}
+      - run: pip install -q numpy soundcard
+      - uses: LABSN/sound-ci-helpers@v1
+      - run: python test/diag.py
