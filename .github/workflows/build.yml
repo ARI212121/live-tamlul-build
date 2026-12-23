@@ -2,37 +2,27 @@ name: build
 on: {push: {branches: [main]}, workflow_dispatch: {}}
 permissions: {contents: read}
 jobs:
-  bench:
-    strategy: {fail-fast: false, matrix: {part: [0, 1, 2], os: [ubuntu-latest], cfg: ['2_8', '3_8', '3_12', '4_12'], include: [{part: 0, os: windows-latest, cfg: '3_8'}]}}
-    runs-on: ${{ matrix.os }}
-    defaults: {run: {shell: bash}}
-    env: {GH_TOKEN: "${{ github.token }}", K: "${{ secrets.DATA_KEY }}", PYTHONUTF8: "1", MSYS_NO_PATHCONV: "1"}
-    steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-python@v5
-        with: {python-version: "3.12"}
-      - run: pip install -q transcribe-cpp==0.6.0 numpy && gh release download assets -p model.enc -p part${{ matrix.part }}.enc -R ${{ github.repository }} && for f in model part${{ matrix.part }}; do openssl enc -d -aes-256-cbc -pbkdf2 -pass env:K -in $f.enc | tar xf -; done
-      - run: C=${{ matrix.cfg }}; TAIL=${C%_*} CTX=${C#*_} python test/bench.py torah-light-v2-Q8_0.gguf bench_${{ matrix.os }}_${{ matrix.cfg }}_${{ matrix.part }}.json 4 part*_*.wav && tar cf - bench_*.json | openssl enc -aes-256-cbc -pbkdf2 -pass env:K -out bench.enc
-      - uses: actions/upload-artifact@v4
-        with: {name: "bench_${{ matrix.os }}_${{ matrix.cfg }}_${{ matrix.part }}", path: bench.enc}
   app:
     runs-on: windows-latest
     defaults: {run: {shell: bash}}
-    env: {GH_TOKEN: "${{ github.token }}", K: "${{ secrets.DATA_KEY }}", PYTHONUTF8: "1", MSYS_NO_PATHCONV: "1"}
+    env: {GH_TOKEN: "${{ github.token }}", PYTHONUTF8: "1", MSYS_NO_PATHCONV: "1"}
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
         with: {python-version: "3.12"}
       - run: pip install -q transcribe-cpp==0.6.0 numpy soundcard PySide6-Essentials pyinstaller
-      - run: |
+      - uses: LABSN/sound-ci-helpers@v1
+      - env: {K: "${{ secrets.DATA_KEY }}"}
+        run: |
           pyinstaller -y --noconsole --name LiveTamlul --collect-all transcribe_cpp --collect-all transcribe_cpp_native --copy-metadata transcribe-cpp --copy-metadata transcribe-cpp-native --collect-all soundcard --hidden-import core --exclude-module PySide6.QtNetwork --exclude-module PySide6.QtQml --exclude-module PySide6.QtQuick app.py
           gh release download assets -p model.enc -p part0.enc -R ${{ github.repository }} && for f in model part0; do openssl enc -d -aes-256-cbc -pbkdf2 -pass env:K -in $f.enc | tar xf -; done
           mv *.gguf dist/LiveTamlul/; du -sh dist/LiveTamlul; ls part0*
-      - run: |
+      - env: {K: "${{ secrets.DATA_KEY }}"}
+        run: |
           python -c "
           import wave,glob
           w=wave.open(sorted(glob.glob('part0*.wav'))[0]); d=w.readframes(16000*45); o=wave.open('t.wav','wb'); o.setparams((1,2,16000,0,'NONE','')); o.writeframes(d); o.close()"
-          mkdir -p st; timeout 240 dist/LiveTamlul/LiveTamlul.exe --selftest t.wav st/r; echo rc $?; ls -la st; python -c "import json;d=json.load(open('st/r.json',encoding='utf-8'));print(len(d['text']),d['errs'],d['devices'],d['status'])"; tar cf - st | openssl enc -aes-256-cbc -pbkdf2 -pass env:K -out st.enc
+          mkdir -p st; timeout 240 dist/LiveTamlul/LiveTamlul.exe --selftest t.wav st/r; echo rc $?; timeout 240 dist/LiveTamlul/LiveTamlul.exe --selftest t.wav st/lb --loopback; echo rc $?; ls -la st; python -c "import json;[print(f,len(d['text']),d['errs'],d['devices'],d['status']) for f in ('st/r.json','st/lb.json') for d in [json.load(open(f,encoding='utf-8'))]]"; tar cf - st | openssl enc -aes-256-cbc -pbkdf2 -pass env:K -out st.enc
       - uses: actions/upload-artifact@v4
         if: always()
         with: {name: selftest, path: st.enc}

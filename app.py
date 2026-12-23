@@ -186,7 +186,17 @@ def main():
             w.audio.on.clear(); w.sig.ended.emit()
         def go(L):
             if isinstance(L, Exception): return fin()
+            if "--loopback" in sys.argv: return wait_dev(0)
             w.begin(); w.audio.on.set(); threading.Thread(target=feeder, daemon=True).start(); QtCore.QTimer.singleShot(15000, lambda: w.grab().save(out + "_live.png"))
+        def wait_dev(n):   # הקלטה אמיתית של צליל המחשב, דרך הכפתורים
+            k = next((k for k in range(w.src.count()) if w.src.itemText(k).startswith("צליל")), None)
+            if k is None: return QtCore.QTimer.singleShot(1000, lambda: wait_dev(n + 1)) if n < 15 else fin()
+            w.src.setCurrentIndex(k); w.go.click(); threading.Thread(target=player, daemon=True).start(); QtCore.QTimer.singleShot(20000, lambda: w.grab().save(out + "_live.png"))
+        def player():
+            try:
+                import soundcard as sc; x = np.frombuffer(wave.open(wav).readframes(10**9), np.int16).astype(np.float32) / 32768; time.sleep(2); sc.default_speaker().play(x, samplerate=16000); time.sleep(1)
+            except Exception as e: errs.append("player " + repr(e))
+            QtCore.QMetaObject.invokeMethod(w.go, "click", QtCore.Qt.QueuedConnection)
         def fin():
             w.grab().save(out + "_end.png"); json.dump(dict(text=w.ed.toPlainText(), errs=errs, status=w.st.text(), file=str(w.file), devices=[w.src.itemText(k) for k in range(w.src.count())], stats=w.live.stats if w.live else None), open(out + ".json", "w", encoding="utf-8"), ensure_ascii=False); a.quit()
         w.sig.loaded.connect(go); w.sig.finished.connect(fin)

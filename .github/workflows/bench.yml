@@ -1,0 +1,17 @@
+name: bench
+on: {workflow_dispatch: {}}
+permissions: {contents: read}
+jobs:
+  bench:
+    strategy: {fail-fast: false, matrix: {part: [0, 1, 2], os: [ubuntu-latest], cfg: ['2_8', '3_8', '3_12', '4_12'], include: [{part: 0, os: windows-latest, cfg: '3_8'}]}}
+    runs-on: ${{ matrix.os }}
+    defaults: {run: {shell: bash}}
+    env: {GH_TOKEN: "${{ github.token }}", K: "${{ secrets.DATA_KEY }}", PYTHONUTF8: "1", MSYS_NO_PATHCONV: "1"}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: {python-version: "3.12"}
+      - run: pip install -q transcribe-cpp==0.6.0 numpy && gh release download assets -p model.enc -p part${{ matrix.part }}.enc -R ${{ github.repository }} && for f in model part${{ matrix.part }}; do openssl enc -d -aes-256-cbc -pbkdf2 -pass env:K -in $f.enc | tar xf -; done
+      - run: C=${{ matrix.cfg }}; TAIL=${C%_*} CTX=${C#*_} python test/bench.py torah-light-v2-Q8_0.gguf bench_${{ matrix.os }}_${{ matrix.cfg }}_${{ matrix.part }}.json 4 part*_*.wav && tar cf - bench_*.json | openssl enc -aes-256-cbc -pbkdf2 -pass env:K -out bench.enc
+      - uses: actions/upload-artifact@v4
+        with: {name: "bench_${{ matrix.os }}_${{ matrix.cfg }}_${{ matrix.part }}", path: bench.enc}
